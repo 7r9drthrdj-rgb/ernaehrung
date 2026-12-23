@@ -1,7 +1,7 @@
 // Works offline: answers from the saved copy, refreshes it in the background.
-const CACHE = "habits-v1";
-const ASSETS = ["./", "index.html", "app.js", "logic.js", "store.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
-self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())));
+const CACHE = "habits-v2";
+const ASSETS = ["./", "index.html", "app.js", "logic.js", "gym.js", "menu.js", "store.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
+self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((a) => new Request(a, { cache: "reload" })))).then(() => self.skipWaiting())));
 // Only this app's own old caches are removed: the nutrition app may share the address.
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("habits-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {

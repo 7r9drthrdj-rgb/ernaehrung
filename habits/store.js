@@ -1,9 +1,11 @@
 // Everything stays on this device. Numbers and ticks: localStorage. Photos: IndexedDB.
 // days["YYYY-MM-DD"] uses the same key format as the "Ernährung" app, and `fasting: true`
 // is written for fasting days as that app does, so the file can be merged there later.
+import { cleanGym, emptyGym } from "./gym.js";
+
 const KEY = "habits.v1";
 export const VERSION = 1;
-export const empty = () => ({ version: VERSION, days: {}, reviews: {}, lastBackupAt: null });
+export const empty = () => ({ version: VERSION, days: {}, reviews: {}, gym: emptyGym(), lastBackupAt: null });
 
 const isKey = (k) => /^\d{4}-\d{2}-\d{2}$/.test(k);
 const num = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
@@ -25,6 +27,7 @@ export function clean(raw) {
   for (const [k, r] of Object.entries(raw.reviews || {})) {
     if (isKey(k) && r && typeof r === "object") s.reviews[k] = { worked: String(r.worked || "").slice(0, 500), change: String(r.change || "").slice(0, 500) };
   }
+  s.gym = cleanGym(raw.gym);
   if (typeof raw.lastBackupAt === "string") s.lastBackupAt = raw.lastBackupAt;
   return s;
 }
@@ -59,7 +62,7 @@ async function run(mode, fn) {
     tx.onerror = tx.onabort = () => no(tx.error);
   });
 }
-// A photo is { id, date, at, data: ArrayBuffer } (JPEG). ArrayBuffers are the safest type on iOS.
+// A photo is { id, date, at, data: ArrayBuffer (JPEG), meal?, kcal? }. ArrayBuffers are the safest type on iOS.
 export const photos = {
   add: (p) => run("readwrite", (s) => s.put(p)),
   remove: (id) => run("readwrite", (s) => s.delete(id)),

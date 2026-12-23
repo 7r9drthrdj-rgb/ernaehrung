@@ -1,5 +1,7 @@
 import * as L from "./logic.js";
 import { load, save, clean, empty, photos, shrink, b64, VERSION } from "./store.js";
+import * as G from "./gym.js";
+import { MENU, PROMPT } from "./menu.js";
 
 const $ = (s) => document.querySelector(s);
 // h("div.card", {onclick}, children...) builds elements. Text is always set as text, never as HTML.
@@ -21,7 +23,7 @@ function h(tag, props = {}, ...kids) {
 const first = load();
 let state = first.state;
 let tab = "day", today = L.logicalToday(), cur = today, week = L.mondayOf(today);
-let urls = [];
+let urls = [], plan = null;
 
 const TYPES = { normal: "Weekday", fast: "Fasting", family: "Family", exam: "Exam week" };
 const LEVELS = { open: "Two small habits make the floor", floor: "Floor reached", normal: "Normal day", good: "Good day" };
@@ -121,7 +123,7 @@ function thumb(p, after) {
   const u = URL.createObjectURL(new Blob([p.data], { type: "image/jpeg" }));
   urls.push(u);
   const time = new Date(p.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  return h("button.thumb", { type: "button", "aria-label": `Open meal photo, ${time}`, onclick: () => viewer(p, u, after) }, h("img", { src: u, alt: "" }), h("span", {}, time));
+  return h("button.thumb", { type: "button", "aria-label": `Open meal photo, ${time}`, onclick: () => viewer(p, u, after) }, h("img", { src: u, alt: "" }), h("span", {}, p.kcal ? `${p.kcal} kcal` : time));
 }
 async function showPhotos() {
   const day = cur, strip = $("#strip");
@@ -132,12 +134,156 @@ async function showPhotos() {
   strip.append(...list.sort((a, b) => a.at.localeCompare(b.at)).map((p) => thumb(p, showPhotos)));
 }
 function viewer(p, u, after) {
+  const kcal = h("input", { inputmode: "numeric", autocomplete: "off", placeholder: "–", value: p.kcal ?? "" });
+  const keep = async () => { try { await photos.add(p); after(); } catch { toast("Not saved: storage is full."); } };
+  const pick = h("select", {}, h("option", { value: "" }, "Something else"), MENU.map(([name, k, g]) => h("option", { value: name, selected: p.meal === name }, `${name}, ${k} kcal, ${g} g`)));
+  pick.addEventListener("change", () => {
+    const m = MENU.find((x) => x[0] === pick.value);
+    if (m) { p.meal = m[0]; p.kcal = m[1]; } else { delete p.meal; delete p.kcal; }
+    kcal.value = p.kcal ?? ""; keep();
+  });
+  kcal.addEventListener("change", () => {
+    const n = L.parseNum(kcal.value, 1, 5000);
+    if (Number.isNaN(n)) { toast("Calories: enter a number from 1 to 5000."); kcal.value = p.kcal ?? ""; return; }
+    if (n === null) delete p.kcal; else p.kcal = Math.round(n);
+    delete p.meal; pick.value = ""; keep();
+  });
+  const file = new File([p.data], "meal.jpg", { type: "image/jpeg" });
+  const canAsk = navigator.canShare && navigator.canShare({ files: [file] });
+  // Copying the question too: some apps take only the picture from the share sheet.
+  const ask = () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(PROMPT).catch(() => {});
+    navigator.share({ files: [file], text: PROMPT }).catch((e) => { if (e.name !== "AbortError") toast("Sharing did not work."); });
+  };
   const dlg = h("dialog.viewer", { onclose: () => dlg.remove() },
     h("img", { src: u, alt: `Meal on ${fmt(p.date, { day: "numeric", month: "long" })}` }),
+    h("label.field", {}, "What was it?", pick),
+    h("label.field", {}, "Calories", h("span.box", {}, kcal, h("i", {}, "kcal, optional"))),
+    canAsk && h("button.btn.quiet.ask", { type: "button", onclick: ask }, "Ask an AI app for an estimate"),
     h("div.row", {},
       h("button.btn.quiet", { type: "button", onclick: async () => { if (confirm("Delete this photo?")) { await photos.remove(p.id); dlg.close(); after(); } } }, "Delete"),
       h("button.btn", { type: "button", onclick: () => dlg.close() }, "Close")));
   document.body.append(dlg); dlg.showModal();
+}
+
+/* ---------- Gym ---------- */
+function saveSet(e, i, value) {
+  const day = (state.gym.log[cur] ||= {}), sets = ((day[plan] ||= {})[e.id] ||= []);
+  while (sets.length < i) sets.push(null);
+  sets[i] = value;
+  if (!sets.some(Boolean)) delete day[plan][e.id];
+  if (!Object.keys(day[plan]).length) delete day[plan];
+  if (value) {
+    const d = state.days[cur] || {};
+    if (plan === "home") {
+      if (!d.move) set("move", 1);
+      if (L.dayType(cur, d) === "family") set("ladder", true);
+    } else {
+      set("move", 2);
+      if (cur === today && !day.start) day.start = new Date().toISOString();
+    }
+  }
+  if (!Object.keys(day).some((k) => k !== "start")) delete state.gym.log[cur];
+  if (!save(state)) toast("Not saved: storage is full. Make a backup in More.");
+}
+function exercise(e) {
+  const past = G.history(state.gym, plan, e.id, cur), last = past[0], record = G.best(e, past);
+  const now = () => ((state.gym.log[cur] || {})[plan] || {})[e.id] || [];
+  const first = now().find(Boolean);
+  let step = e.steps ? (first ? first.load : last ? last.sets[0].load : 1) : null;
+  const n = Math.max(e.sets, now().length), sets = h("div.sets"), pr = h("p.pr", { "aria-live": "polite" });
+  const unit = () => (e.steps && e.steps[step - 1][2] ? "s" : "reps");
+  const mark = () => {
+    const top = G.best(e, [{ date: cur, sets: now().filter(Boolean) }]);
+    pr.textContent = top && record && G.better(e, top, record) ? `New best: ${G.show(e, top)}` : "";
+  };
+  // Rows are built once and then only refreshed: redrawing would drop the field the finger is moving to.
+  const rows = Array.from({ length: n }, (_, i) => {
+    const field = (label, mode) => h("input", { "aria-label": `${e.name}, set ${i + 1}, ${label}`, inputmode: mode, autocomplete: "off" });
+    const kg = e.steps ? null : field("weight", "decimal"), reps = field("reps", "numeric"), unitText = h("i"), ok = h("button.ok", { type: "button" }, "✓");
+    let changedAt = 0;
+    const usable = () => { const was = last && (last.sets[i] || last.sets[last.sets.length - 1]); return was && (!e.steps || was.load === step) ? was : null; };
+    // Empty weight: take it from the set before, else from last time.
+    const guess = () => { const b = now().slice(0, i).filter(Boolean).pop(); return b ? b.load : usable() ? usable().load : null; };
+    const refresh = () => {
+      const s = now()[i];
+      if (s) { if (kg) kg.value = s.load; reps.value = s.reps; }
+      if (kg) kg.placeholder = guess() ?? "–";
+      reps.placeholder = usable() ? usable().reps : "–";
+      unitText.textContent = unit();
+      ok.setAttribute("aria-pressed", String(!!s));
+      ok.setAttribute("aria-label", s ? `Clear set ${i + 1}` : `Set ${i + 1} done`);
+    };
+    const put = (value) => { saveSet(e, i, value); if (!value) { if (kg) kg.value = ""; reps.value = ""; } rows.forEach((r) => r.refresh()); mark(); clock(); };
+    const store = (fill) => {
+      const s = now()[i];
+      let load = e.steps ? step : L.parseNum(kg.value, 0, 600), r = L.parseNum(reps.value, 1, 600);
+      if (Number.isNaN(load) || Number.isNaN(r)) return toast("Enter a number, for example 42.5 kg and 8 reps.");
+      if (fill && r === null && usable()) r = usable().reps;
+      if (load === null) load = guess();
+      if (r === null && s) return put(null);
+      if (r === null || load === null) { if (fill || r !== null) toast("Enter weight and reps first."); return; }
+      put({ load, reps: Math.max(1, Math.round(r)) });
+    };
+    const edited = () => { const s = now()[i]; return !s || (kg && L.parseNum(kg.value, 0, 600) !== s.load) || L.parseNum(reps.value, 1, 600) !== s.reps; };
+    if (kg) kg.addEventListener("change", () => { if (now()[i]) { changedAt = Date.now(); store(); } });
+    reps.addEventListener("change", () => { changedAt = Date.now(); store(); });
+    for (const f of [kg, reps]) if (f) f.addEventListener("keydown", (ev) => { if (ev.key === "Enter") f.blur(); });
+    // Leaving a field by tapping the tick has already saved the set, so that tap must not clear it.
+    ok.addEventListener("click", () => { if (edited()) store(true); else if (Date.now() - changedAt > 700) put(null); });
+    const el = h(e.steps ? "div.set.two" : "div.set", {}, String(i + 1), kg && h("span.box", {}, kg, h("i", {}, "kg")), h("span.box", {}, reps, unitText), ok);
+    return { el, refresh };
+  });
+  sets.append(...rows.map((r) => r.el));
+  const redraw = () => { rows.forEach((r) => r.refresh()); mark(); };
+  const target = h("p.note", {}), goal = () => {
+    if (!e.steps) target.textContent = `${e.sets} × ${e.lo}–${e.hi}${e.assist ? ". Enter the help in kg, less is better" : ""}`;
+    else target.textContent = `Target: ${e.sets} × ${e.steps[step - 1][1]} ${unit()}`;
+  };
+  goal(); redraw();
+  return h("section.card.ex", {}, h("h2", {}, e.name), target,
+    last && h("p.note", {}, `Last time, ${fmt(last.date, { day: "numeric", month: "short" })}: ${last.sets.map((x) => G.show(e, x)).join(", ")}`),
+    h("p.hint", {}, G.hint(e, past)),
+    e.steps && h("select", { "aria-label": `${e.name}, step`, onchange: (ev) => {
+      step = Number(ev.target.value);
+      const day = state.gym.log[cur], cu = day && day[plan] && day[plan][e.id];
+      if (cu) { cu.forEach((x) => { if (x) x.load = step; }); save(state); }
+      goal(); redraw();
+    } }, e.steps.map((x, i) => h("option", { value: i + 1, selected: i + 1 === step }, `Step ${i + 1}: ${x[0]}`))),
+    sets, pr,
+    past.length > 0 && h("details", {}, h("summary", {}, `Best: ${G.show(e, record)}. Show history`), past.slice(0, 8).map((x) => h("p", {}, `${fmt(x.date, { day: "numeric", month: "short" })}: ${x.sets.map((y) => G.show(e, y)).join(", ")}`))));
+}
+function clock() {
+  const el = $("#clock"), start = (state.gym.log[cur] || {}).start;
+  if (!el) return;
+  const t = (ms) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  // The first set comes after about 5 minutes of warm-up, so 55 minutes are left of the hour.
+  el.textContent = plan !== "home" && cur === today && start ? `First set at ${t(Date.parse(start))}. Leave by ${t(Date.parse(start) + 55 * 60000)}, even with sets undone.` : "";
+}
+function gymView() {
+  plan ||= G.nextPlan(state.gym, cur);
+  const type = L.dayType(cur, state.days[cur]), next = G.nextPlan(state.gym, cur);
+  const name = h("input.text", { "aria-label": "Name of the exercise", placeholder: "Another exercise", maxlength: 40, autocomplete: "off" });
+  const add = () => {
+    const v = name.value.trim();
+    if (!v) return;
+    state.gym.extra[plan].push({ id: `x-${Date.now().toString(36)}`, name: v });
+    save(state); render();
+  };
+  const bests = Object.keys(G.PLANS).flatMap((p) => G.exercises(state.gym, p).map((e) => [e, G.best(e, G.history(state.gym, p, e.id))])).filter(([, b]) => b);
+  return [
+    h("header.nav", {},
+      h("button.icon", { type: "button", "aria-label": "Previous day", onclick: () => { cur = L.addDays(cur, -1); plan = null; render(); } }, "‹"),
+      h("h1", {}, "Gym", h("small", {}, cur === today ? "Today" : fmt(cur, { weekday: "short", day: "numeric", month: "long" }))),
+      h("button.icon", { type: "button", "aria-label": "Next day", disabled: cur >= today, onclick: () => { cur = L.addDays(cur, 1); plan = null; render(); } }, "›")),
+    h("div.types", { role: "group", "aria-label": "Session" }, Object.entries(G.PLANS).map(([k, p]) =>
+      h("button", { type: "button", "aria-pressed": String(k === plan), onclick: () => { plan = k; render(); } }, p.name))),
+    h("p.lead", {}, type === "fast" ? "Fasting day: no training, a 10-minute walk after iftar is enough." : plan === "home" ? "One ladder is enough. 10 minutes." : plan === next ? "Next in your rotation. Tap ✓ to repeat last time's numbers." : `Next in your rotation would be ${G.PLANS[next].name}.`),
+    h("p#clock.note", { "aria-live": "polite" }),
+    ...G.exercises(state.gym, plan).map(exercise),
+    plan !== "home" && h("div.addex", {}, name, h("button.btn.quiet", { type: "button", onclick: add }, "Add")),
+    bests.length > 0 && h("section.card.bests", {}, h("h2", {}, "Your best sets"), h("dl.rules", {}, bests.map(([e, b]) => h("div", {}, h("dt", {}, `${e.name}, ${fmt(b.date, { day: "numeric", month: "short" })}`), h("dd", {}, G.show(e, b)))))),
+  ];
 }
 
 /* ---------- Week ---------- */
@@ -226,7 +372,7 @@ function moreView() {
 }
 async function backup(withPhotos) {
   try {
-    const list = withPhotos ? (await photos.all()).map((p) => ({ id: p.id, date: p.date, at: p.at, jpeg: b64.to(p.data) })) : [];
+    const list = withPhotos ? (await photos.all()).map((p) => ({ id: p.id, date: p.date, at: p.at, meal: p.meal, kcal: p.kcal, jpeg: b64.to(p.data) })) : [];
     const now = new Date().toISOString();
     const file = new File([JSON.stringify({ app: "habits", ...state, version: VERSION, lastBackupAt: now, photos: list })], `habits-${L.dateKey(new Date())}.json`, { type: "application/json" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
@@ -245,7 +391,8 @@ async function restore(e) {
   try {
     raw = JSON.parse(await f.text()); next = clean(raw);
     list = (Array.isArray(raw.photos) ? raw.photos : []).filter((p) => p && typeof p.id === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && typeof p.at === "string" && typeof p.jpeg === "string")
-      .map((p) => ({ id: p.id, date: p.date, at: p.at, data: b64.from(p.jpeg) }));
+      .map((p) => ({ id: p.id, date: p.date, at: p.at, data: b64.from(p.jpeg),
+        ...(typeof p.meal === "string" ? { meal: p.meal.slice(0, 60) } : {}), ...(Number.isInteger(p.kcal) && p.kcal > 0 && p.kcal <= 5000 ? { kcal: p.kcal } : {}) }));
   } catch { next = null; }
   if (!next) return toast("This is not a backup from this app. Nothing was changed.");
   if (!confirm(`Replace the entries on this phone with ${Object.keys(next.days).length} days from the backup? Photos are added, none are deleted.`)) return;
@@ -265,21 +412,22 @@ async function wipe() {
 /* ---------- Shell ---------- */
 function render() {
   urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
-  $("main").replaceChildren(...(tab === "day" ? dayView() : tab === "week" ? weekView() : moreView()).filter(Boolean));
+  $("main").replaceChildren(...(tab === "day" ? dayView() : tab === "gym" ? gymView() : tab === "week" ? weekView() : moreView()).filter(Boolean));
   document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
   if (tab === "day") { renderLevel(); showPhotos(); }
+  if (tab === "gym") clock();
   if (tab === "week") weekPhotos();
 }
 document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => {
   tab = b.dataset.tab;
-  if (tab === "day") cur = today;
+  if (tab === "day" || tab === "gym") { cur = today; plan = null; }
   if (tab === "week") week = L.mondayOf(today);
   render(); scrollTo(0, 0);
 }));
 // Opened again on a new day: jump to it.
 document.addEventListener("visibilitychange", () => {
   const t = L.logicalToday();
-  if (!document.hidden && t !== today) { today = t; cur = t; week = L.mondayOf(t); render(); }
+  if (!document.hidden && t !== today) { today = t; cur = t; plan = null; week = L.mondayOf(t); render(); }
 });
 render();
 if (first.error) toast(first.error);

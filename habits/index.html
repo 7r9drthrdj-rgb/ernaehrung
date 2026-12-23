@@ -64,7 +64,7 @@ p { margin:10px 0 0; } .card p:first-of-type { margin-top:0; }
 .thumb span { position:absolute; left:6px; bottom:6px; background:#000A; color:#fff; font-size:12px; padding:1px 7px; border-radius:8px; }
 .viewer { border:0; border-radius:18px; padding:12px; background:var(--card); color:var(--text); max-width:min(94vw,520px); }
 .viewer::backdrop { background:#000B; } .viewer img { display:block; max-width:100%; max-height:70vh; margin:0 auto; border-radius:12px; }
-.row { display:flex; gap:10px; margin-top:12px; } .row .btn { flex:1; }
+.ask { width:100%; margin-top:10px; } .row { display:flex; gap:10px; margin-top:12px; } .row .btn { flex:1; }
 .days { display:grid; grid-template-columns:repeat(7,1fr); }
 .days button { display:flex; flex-direction:column; align-items:center; gap:6px; min-height:58px; font-size:14px; color:var(--sub); padding:4px 0; }
 .days i { width:28px; height:28px; border-radius:50%; border:2px solid var(--line); }
@@ -82,6 +82,17 @@ textarea { display:block; font-weight:400; width:100%; margin-top:7px; backgroun
 .stack { display:grid; gap:10px; margin-top:14px; }
 .btn { position:relative; display:flex; align-items:center; justify-content:center; min-height:48px; border-radius:13px; background:var(--on); color:var(--onText); font-weight:600; padding:0 14px; cursor:pointer; }
 .btn.quiet { background:var(--well); color:var(--text); } .btn.danger { background:none; border:1px solid var(--danger); color:var(--danger); }
+.ex h2 { margin-bottom:2px; } .ex p { margin:2px 0 0; font-size:15px; } .ex .hint { font-weight:600; }
+.sets { display:grid; gap:8px; margin-top:12px; }
+.set { display:grid; grid-template-columns:20px 1fr 1fr 48px; gap:8px; align-items:center; color:var(--sub); }
+.set.two { grid-template-columns:20px 1fr 48px; }
+.set .box { color:var(--text); } .set .box input { padding:10px 4px 10px 12px; }
+.ok { width:48px; height:48px; border-radius:13px; background:var(--well); font-size:20px; color:var(--sub); } .ok[aria-pressed=true] { background:var(--on); color:var(--onText); }
+.pr { color:var(--on); font-weight:700; }
+select,.text { width:100%; min-height:48px; font:inherit; font-size:16px; color:var(--text); background:var(--well); border:0; border-radius:13px; padding:0 12px; }
+details { margin-top:10px; font-size:15px; } summary { min-height:44px; display:flex; align-items:center; color:var(--sub); cursor:pointer; } details p { font-variant-numeric:tabular-nums; }
+.addex { display:grid; grid-template-columns:1fr auto; gap:8px; }
+.viewer .field { margin-top:10px; font-size:15px; } .viewer .field > * { margin-top:5px; }
 .foot { margin:16px 4px; }
 #tabs { position:fixed; inset:auto 0 0; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); display:flex; justify-content:center; z-index:2; }
 #tabs button { flex:1; max-width:170px; min-height:56px; color:var(--sub); } #tabs [aria-current=page] { color:var(--on); font-weight:700; }
@@ -91,7 +102,7 @@ textarea { display:block; font-weight:400; width:100%; margin-top:7px; backgroun
 </head>
 <body>
 <main></main>
-<nav id="tabs" aria-label="Sections"><button type="button" data-tab="day">Today</button><button type="button" data-tab="week">Week</button><button type="button" data-tab="more">More</button></nav>
+<nav id="tabs" aria-label="Sections"><button type="button" data-tab="day">Today</button><button type="button" data-tab="gym">Gym</button><button type="button" data-tab="week">Week</button><button type="button" data-tab="more">More</button></nav>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="app.js"></script>
 </body>
