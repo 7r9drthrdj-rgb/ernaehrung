@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Habits</title>
+<meta name="theme-color" content="#F3F5F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12170F" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Habits">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root { color-scheme: light dark;
+  --bg:#F3F5F0; --card:#FFFFFF; --well:#E9EDE4; --line:#D5DBCD; --text:#1B2118; --sub:#566050;
+  --on:#2F6B3C; --onText:#FFFFFF; --mid:#8DBB8F; --good:#1F5A2D; --danger:#A93226; }
+@media (prefers-color-scheme: dark) { :root {
+  --bg:#12170F; --card:#1B2217; --well:#263020; --line:#36422E; --text:#EDF1E8; --sub:#A9B5A0;
+  --on:#8ED19A; --onText:#0E1A10; --mid:#4F8059; --good:#B5EBBD; --danger:#F09A8F; } }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+main { max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 92px); }
+button,input,textarea { font:inherit; color:inherit; }
+button { cursor:pointer; border:0; background:none; }
+button:disabled { opacity:.3; cursor:default; }
+:focus-visible { outline:2px solid var(--on); outline-offset:2px; }
+h1 { font-size:22px; line-height:1.2; margin:0; flex:1; text-align:center; }
+h1 small { display:block; font-size:14px; font-weight:400; color:var(--sub); }
+h2 { font-size:17px; margin:0 0 12px; }
+p { margin:10px 0 0; } .card p:first-of-type { margin-top:0; }
+.nav { display:flex; align-items:center; min-height:52px; margin-bottom:10px; }
+.icon { width:44px; height:44px; font-size:30px; line-height:1; border-radius:12px; }
+.types { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+.types button { min-height:44px; padding:0 2px; font-size:14px; border-radius:12px; border:1px solid var(--line); color:var(--sub); }
+.types [aria-pressed=true] { border-color:var(--on); color:var(--text); background:var(--card); font-weight:600; }
+#level { display:flex; align-items:center; gap:12px; margin:14px 2px; min-height:26px; }
+.dots { display:flex; gap:5px; }
+.dots i { width:18px; height:18px; border-radius:50%; border:2px solid var(--mid); }
+.dots [data-v="1"] { background:var(--mid); } .dots [data-v="2"] { background:var(--on); border-color:var(--on); }
+#level strong { font-weight:600; } #level[data-level=open] strong { font-weight:400; color:var(--sub); }
+.card { background:var(--card); border-radius:18px; padding:16px; margin-bottom:12px; }
+.habit { margin-top:16px; } .habit .label { font-weight:600; margin-bottom:7px; }
+.habit small { font-weight:400; font-size:14px; color:var(--sub); margin-left:8px; }
+.seg { display:flex; background:var(--well); border-radius:13px; padding:3px; gap:3px; }
+.seg button { flex:1; min-height:44px; border-radius:10px; font-size:15px; padding:0 4px; }
+.seg [aria-pressed=true] { background:var(--on); color:var(--onText); font-weight:600; }
+.nums { display:grid; grid-template-columns:1fr 1fr; gap:12px; } .nums.one { grid-template-columns:1fr; margin-top:16px; }
+.num > span:first-child { font-weight:600; display:block; margin-bottom:7px; }
+.box { display:flex; align-items:center; background:var(--well); border-radius:13px; padding-right:12px; }
+.box input { flex:1; min-width:0; width:100%; border:0; background:none; padding:12px; font-size:20px; font-variant-numeric:tabular-nums; border-radius:13px; }
+.box i { font-style:normal; color:var(--sub); font-size:14px; white-space:nowrap; }
+.check { display:flex; gap:10px; align-items:center; min-height:44px; font-size:15px; }
+.check input { width:22px; height:22px; accent-color:var(--on); }
+.strip { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.strip .note { grid-column:1/-1; margin:0; }
+.add,.thumb { position:relative; aspect-ratio:1; border-radius:13px; overflow:hidden; padding:0; }
+.add { background:var(--well); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:14px; cursor:pointer; }
+.add b { font-size:28px; line-height:1; font-weight:400; }
+.add input,.btn input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; font-size:0; }
+.add:focus-within,.btn:focus-within { outline:2px solid var(--on); outline-offset:2px; }
+.thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+.thumb span { position:absolute; left:6px; bottom:6px; background:#000A; color:#fff; font-size:12px; padding:1px 7px; border-radius:8px; }
+.viewer { border:0; border-radius:18px; padding:12px; background:var(--card); color:var(--text); max-width:min(94vw,520px); }
+.viewer::backdrop { background:#000B; } .viewer img { display:block; max-width:100%; max-height:70vh; margin:0 auto; border-radius:12px; }
+.row { display:flex; gap:10px; margin-top:12px; } .row .btn { flex:1; }
+.days { display:grid; grid-template-columns:repeat(7,1fr); }
+.days button { display:flex; flex-direction:column; align-items:center; gap:6px; min-height:58px; font-size:14px; color:var(--sub); padding:4px 0; }
+.days i { width:28px; height:28px; border-radius:50%; border:2px solid var(--line); }
+.days [data-level=floor] i { border-color:var(--mid); background:linear-gradient(to top,var(--mid) 50%,transparent 50%); }
+.days [data-level=normal] i { border-color:var(--mid); background:var(--mid); }
+.days [data-level=good] i { border-color:var(--on); background:var(--on); }
+.stats { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:16px; }
+.stat b { display:block; font-size:22px; font-variant-numeric:tabular-nums; } .stat span,.note,figcaption { color:var(--sub); font-size:14px; }
+figure { margin:0; } svg { width:100%; display:block; } svg text { fill:var(--sub); font-size:12px; } svg .val { fill:var(--text); font-weight:600; font-size:13px; }
+.line { fill:none; stroke:var(--on); stroke-width:2; } .pt { fill:var(--on); stroke:var(--on); stroke-width:2; } .pt.few { fill:var(--card); }
+.field { display:block; font-weight:600; margin-top:12px; }
+textarea { display:block; font-weight:400; width:100%; margin-top:7px; background:var(--well); border:0; border-radius:13px; padding:12px; resize:vertical; }
+::placeholder { color:var(--sub); opacity:1; }
+.rules { margin:14px 0 0; } .rules div { padding:10px 0; border-top:1px solid var(--line); } dt { color:var(--sub); font-size:14px; } dd { margin:0; font-weight:600; }
+.stack { display:grid; gap:10px; margin-top:14px; }
+.btn { position:relative; display:flex; align-items:center; justify-content:center; min-height:48px; border-radius:13px; background:var(--on); color:var(--onText); font-weight:600; padding:0 14px; cursor:pointer; }
+.btn.quiet { background:var(--well); color:var(--text); } .btn.danger { background:none; border:1px solid var(--danger); color:var(--danger); }
+.foot { margin:16px 4px; }
+#tabs { position:fixed; inset:auto 0 0; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); display:flex; justify-content:center; z-index:2; }
+#tabs button { flex:1; max-width:170px; min-height:56px; color:var(--sub); } #tabs [aria-current=page] { color:var(--on); font-weight:700; }
+#toast { position:fixed; left:50%; translate:-50% 0; bottom:calc(env(safe-area-inset-bottom) + 70px); background:var(--text); color:var(--bg); padding:11px 16px; border-radius:13px; font-size:15px; width:max-content; max-width:calc(100vw - 32px); z-index:3; }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main></main>
+<nav id="tabs" aria-label="Sections"><button type="button" data-tab="day">Today</button><button type="button" data-tab="week">Week</button><button type="button" data-tab="more">More</button></nav>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
