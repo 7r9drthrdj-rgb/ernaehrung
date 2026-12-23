@@ -15,6 +15,22 @@ export const DEFAULT_TEMPLATES = [
   { id: "F6", name: "Abend-Snack (Quark, Kakao, Honig)", kcal: 150, protein: 21, fat: 1, carbs: 9 },
 ];
 
+// Die Gerichte aus dem Gesundheitsplan, pro Portion.
+export const MENU_TEMPLATES = [
+  ["M01", "Quark-Bowl Banane", 725, 63, 19, 69], ["M02", "Quark-Bowl Apfel", 715, 63, 19, 67], ["M03", "Quark-Bowl Beeren", 710, 64, 19, 61],
+  ["M04", "Paprika-Hähnchen mit Reis", 635, 55, 10, 81], ["M05", "Jollof-Hähnchen", 670, 56, 10, 87], ["M06", "Tomaten-Hähnchen-Nudeln", 675, 59, 11, 80],
+  ["M07", "Linsencurry mit Eiern", 750, 47, 19, 86], ["M08", "Rindfleisch-Bohnen-Chili", 660, 44, 24, 58],
+  ["M09", "Eierteller", 635, 60, 23, 44], ["M10", "Shakshuka", 680, 57, 23, 55], ["M11", "Kartoffelspalten mit Kräuterquark", 760, 57, 21, 81],
+  ["M12", "Fischstäbchen mit Couscous", 770, 59, 18, 89], ["M13", "Thunfisch-Bohnen-Salat", 695, 73, 15, 60], ["M14", "Thunfischteller", 585, 73, 5, 57],
+].map(([id, name, kcal, protein, fat, carbs]) => ({ id, name, kcal, protein, fat, carbs }));
+export const ALL_TEMPLATES = [...DEFAULT_TEMPLATES, ...MENU_TEMPLATES];
+// Einmalig ergänzen. Was danach gelöscht wird, bleibt gelöscht.
+export function addMenu(s) {
+  if (s.menuAdded) return false;
+  for (const m of MENU_TEMPLATES) if (!s.templates.some((t) => t.id === m.id)) s.templates.push({ ...m });
+  return (s.menuAdded = true);
+}
+
 export function emptyState() {
   return {
     version: SCHEMA_VERSION,
@@ -47,6 +63,8 @@ export function validateState(raw) {
   s.profile = raw.profile && typeof raw.profile === "object" ? raw.profile : null;
   s.coach = raw.coach && typeof raw.coach === "object" ? raw.coach : null;
   s.lastBackupAt = typeof raw.lastBackupAt === "string" ? raw.lastBackupAt : null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw.menuStart)) s.menuStart = raw.menuStart;
+  if (raw.menuAdded === true) s.menuAdded = true;
   s.days = raw.days && typeof raw.days === "object" ? raw.days : {};
   const arr = (k, check) => {
     if (!Array.isArray(raw[k])) { problems.push(`"${k}" fehlt`); return null; }
@@ -85,8 +103,4 @@ export function save(state) {
   } catch {
     return false;
   }
-}
-
-export function backupText(state) {
-  return JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 1);
 }

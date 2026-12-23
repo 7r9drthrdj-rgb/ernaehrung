@@ -1,18 +1,19 @@
-# Ernährung
+# Fitness
 
-Persönliche Ernährungs-Tracking-Web-App, die sich auf dem iPhone installieren lässt. Für eine Person, ohne Konto und ohne Server.
+Persönliche Web-App für Essen, Gewohnheiten und Gym, die sich auf dem iPhone installieren lässt. Für eine Person, ohne Konto und ohne Server.
 **Alle Daten bleiben im Browser-Speicher des Geräts.** Dieses Repository enthält nur den Code, keine persönlichen Daten.
 
 > Ersetzt keine ärztliche Beratung oder Ernährungsberatung. Die Berechnungen liefern Schätzwerte.
 
-## Phase 1 (dieser Stand)
-- Profil + Zielberechnung (kcal, Protein, Fett, KH) mit Rechenweg, Untergrenze und Tempo-Schutz
-- 1-Tap-Mahlzeitenvorlagen (Mealplan F1–F6), Portionen anpassbar, Rückgängig
-- Eigene Lebensmittel (pro 100 g) und Rezepte aus eigenen Lebensmitteln
-- Schnelleintrag (kcal grob schätzen)
-- Fastentag-Modus (keine Warnungen wegen „zu wenig“ an Fastentagen)
-- Backup als JSON-Datei (Export über das Teilen-Menü bzw. Download, Import mit Prüfung)
-- Funktioniert offline (Service Worker)
+## Aufbau
+- `app.js`: Heute, Woche, Mehr, Fotos, Backup · `food.js`: Essen (Tag, Vorlagen, Ziel) · `gymview.js`: Gym
+- `core.js`: gemeinsamer Zustand und Verbindung der Teile
+- `logic.js`, `gym.js`, `calc.js`: reine Berechnungen, getestet
+- `store.js` (`ernaehrung.v1`), `habitstore.js` (`habits.v1`, Fotos in IndexedDB): Speicher auf dem Gerät
+- `habits/`: die frühere Habits-App. Bleibt nur, damit dort eingetragene Daten gesichert werden können
+
+Fastentage stehen im Tagestyp der Gewohnheiten. Backups beider früheren Apps lassen sich laden.
+Bei Änderungen die Nummer in `CACHE` (`sw.js`) erhöhen.
 
 ## Berechnung & Quellen
 | Schritt | Formel / Wert | Quelle |
@@ -36,10 +37,10 @@ Protein 2,0 × 90 = **180 g** · Fett 2350 × 0,25 / 9 = **65 g** · KH (2350 �
 
 ## Tests
 ```
-node --test tests/calc.test.mjs
+node --test tests/*.mjs
 ```
-11 Tests: 2 Beispielprofile, unabhängig nachgerechnet, dazu Untergrenze, Tempo-Grenzen, ungültige Eingaben, Rundung, Komma-Eingabe sowie Datum über Mitternacht, Jahreswechsel und Zeitumstellung.
-Zusätzlich gibt es einen Browser-Durchlauf (Playwright, iPhone-Viewport, 27 Prüfungen), der nicht im Repo liegt.
+19 Tests: 2 Beispielprofile, unabhängig nachgerechnet, dazu Untergrenze, Tempo-Grenzen, ungültige Eingaben, Rundung, Komma-Eingabe sowie Datum über Mitternacht, Jahreswechsel und Zeitumstellung, Zielgewicht, Wochenwerte und Gym-Regeln.
+Zusätzlich gibt es einen Browser-Durchlauf (Playwright, iPhone-Viewport), der nicht im Repo liegt.
 
 ## Daten
 Lebensmitteldaten in Phase 2: Bundeslebensmittelschlüssel (BLS) 4.0, Max Rubner-Institut, CC BY 4.0 · Open Food Facts, ODbL.

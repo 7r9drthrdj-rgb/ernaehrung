@@ -115,6 +115,24 @@ export function computeTargets(p) {
   };
 }
 
+// ── Zielgewicht ───────────────────────────────────────────
+// Kein Zielgewicht unter BMI 18,5 (WHO: Untergewicht).
+export const minGoalKg = (heightCm) => Math.ceil(18.5 * (heightCm / 100) ** 2 * 10) / 10;
+
+// Woche für Woche: Mit dem Gewicht sinkt der Verbrauch, bei gleichem Kalorienziel wird die Abnahme also langsamer.
+export function goalForecast(p, kcal, fromKg) {
+  const pal = p.pal + (p.sportBonus ? SPORT_BONUS : 0);
+  let w = fromKg, weeks = 0;
+  while (w > p.goalKg) {
+    const deficit = bmrMifflin({ ...p, weightKg: w }) * pal - kcal;
+    if (deficit < 100 || weeks >= 156) return { ok: false, stallsAt: w };
+    const loss = Math.min((deficit * 7) / KCAL_PER_KG, MAX_KG_PER_WEEK);
+    weeks += Math.min(1, (w - p.goalKg) / loss);
+    w -= loss;
+  }
+  return { ok: true, weeks: Math.ceil(weeks) };
+}
+
 // ── Nährwerte ─────────────────────────────────────────────
 // Lebensmittel: Werte pro 100 g. Vorlage: Werte pro Portion.
 export function scaleNutrients(per, factor) {

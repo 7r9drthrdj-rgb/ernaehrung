@@ -85,6 +85,9 @@ function dayView() {
       h("h1", {}, cur === today ? "Today" : fmt(cur, { weekday: "long" }), h("small", {}, fmt(cur, { weekday: "short", day: "numeric", month: "long" }))),
       h("button.icon", { type: "button", "aria-label": "Next day", disabled: cur >= today, onclick: () => { cur = L.addDays(cur, 1); render(); } }, "›")),
     late && h("p.note", {}, "It is after midnight, so this still counts for yesterday."),
+    h("section.card", {}, h("h2", {}, "Habits has moved"),
+      h("p", {}, "Food, habits and gym are now in one app at 7r9drthrdj-rgb.github.io/ernaehrung. If you logged anything here: save a backup, open the new app, go to Mehr and tap Backup laden."),
+      h("div.stack", {}, h("button.btn.quiet", { type: "button", onclick: () => backup(true) }, "Save backup with photos"))),
     h("div.types", { role: "group", "aria-label": "Day type" }, Object.entries(TYPES).map(([k, t]) =>
       h("button", { type: "button", "aria-pressed": String(k === type), onclick: () => { set("type", k); render(); } }, t))),
     h("div#level", { "aria-live": "polite" }),
